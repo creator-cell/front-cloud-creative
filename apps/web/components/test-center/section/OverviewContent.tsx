@@ -83,7 +83,7 @@ export const OverviewContent = ({
   ];
 
   const resourcesData = {
-    Reports: ["Full-synthetic Synthesia’s 2024 Responsible Creation Report"],
+    Reports: ["Full-synthetic Front Cloud’s 2024 Responsible Creation Report"],
     Certifications: [
       "ISO/IEC 27001:2022 Certificate",
       "ISO/IEC 27001:2022 Statement of Applicability",
@@ -199,7 +199,7 @@ export const OverviewContent = ({
           </p>
 
           <p className="mb-3 font-medium">
-            To report any adverse impacts or concerns related to Synthesia AI
+            To report any adverse impacts or concerns related to Front Cloud AI
             systems, please{" "}
             <a className="text-blue-600 hover:underline cursor-pointer underline">
               use this form

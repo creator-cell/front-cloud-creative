@@ -28,7 +28,7 @@ const sectionsData = [
     title: "Reports",
     items: [
       {
-        label: "Futuresafe: Synthesia's 2024 Responsible Creation Report",
+        label: "Futuresafe: Front Cloud's 2024 Responsible Creation Report",
         access: false,
         link: "#",
         pdfUrl:
@@ -108,7 +108,7 @@ const sectionsData = [
           "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
       },
       {
-        label: "Synthesia Penetration Test – Full report – March 2025",
+        label: "Front Cloud Penetration Test – Full report – March 2025",
         access: false,
         link: "#",
         pdfUrl:
@@ -140,7 +140,7 @@ const sectionsData = [
           "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
       },
       {
-        label: "Synthesia Penetration Test – Full report – March 2025",
+        label: "Front Cloud Penetration Test – Full report – March 2025",
         access: false,
         link: "#",
         pdfUrl:
@@ -172,7 +172,7 @@ const sectionsData = [
           "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
       },
       {
-        label: "Synthesia Penetration Test – Full report – March 2025",
+        label: "Front Cloud Penetration Test – Full report – March 2025",
         access: false,
         link: "#",
         pdfUrl:
@@ -204,7 +204,7 @@ const sectionsData = [
           "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
       },
       {
-        label: "Synthesia Penetration Test – Full report – March 2025",
+        label: "Front Cloud Penetration Test – Full report – March 2025",
         access: false,
         link: "#",
         pdfUrl:
@@ -236,7 +236,7 @@ const sectionsData = [
           "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
       },
       {
-        label: "Synthesia Penetration Test – Full report – March 2025",
+        label: "Front Cloud Penetration Test – Full report – March 2025",
         access: false,
         link: "#",
         pdfUrl:

@@ -14,11 +14,11 @@ export const Herosection = () => {
 
       <div className="container mx-auto px-5 md:px-10 py-16 md:py-28 relative z-10 max-w-7xl">
         <h1 className="text-2xl md:text-3xl font-semibold text-black mb-6">
-          Synthesia
+          Front Cloud
         </h1>
 
         <p className="text-base md:text-lg text-black max-w-2xl leading-relaxed mb-8">
-          Synthesia allows you to create videos directly in a web browser.
+          Front Cloud allows you to create videos directly in a web browser.
           Simply select an actor, type in the text and use AI to generate your
           video without the need for actors, film crew or expensive equipment
           and post-production. You can create stunning business videos in

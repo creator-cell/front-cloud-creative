@@ -21,7 +21,7 @@ const faqData = [
   "Do you perform application security testing?",
   "How do you secure access to data?",
   "Do you have a Risk Assessment & Treatment process?",
-  "What is the Security organisational structure within Synthesia?",
+  "What is the Security organisational structure within Front Cloud?",
   "Are you GDPR compliant?",
   "What security controls do you have implemented?",
   "How do you notify customers in case of a security incident or breach?",
