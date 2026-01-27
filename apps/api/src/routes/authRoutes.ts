@@ -3,7 +3,9 @@ import {
   createToken,
   registerUser,
   loginWithPassword,
-  completePlanSelection
+  completePlanSelection,
+  exchangeOAuthCode,
+  logout
 } from "../controllers/authController";
 import { checkout, portal } from "../controllers/subscriptionController";
 import { requireAuth } from "../middleware/requireAuth";
@@ -14,6 +16,8 @@ export const registerAuthRoutes = (router: Router): void => {
   router.post("/auth/register", registerUser);
   router.post("/auth/login", loginWithPassword);
   router.post("/auth/complete-plan", requireAuth, completePlanSelection);
+  router.post("/auth/callback", exchangeOAuthCode);
+  router.post("/auth/logout", logout);
 
   router.post("/subscriptions/checkout", requireAuth, checkout);
   router.get("/subscriptions/portal", requireAuth, planGate("starter"), portal);

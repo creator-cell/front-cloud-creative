@@ -3,7 +3,8 @@ import {
   createTokenSchema,
   registerUserSchema,
   passwordLoginSchema,
-  planSelectionSchema
+  planSelectionSchema,
+  oauthCallbackSchema
 } from "../schemas/authSchemas";
 import { issueUserToken } from "../services/authService";
 import { asyncHandler } from "../utils/asyncHandler";
@@ -43,6 +44,11 @@ const PLAN_REGISTRY: Record<string, PlanSnapshot> = {
 const resolvePlanSnapshot = (planKey: string): PlanSnapshot => {
   return PLAN_REGISTRY[planKey] ?? PLAN_REGISTRY.starter;
 };
+
+const PARENT_API_BASE_URL = process.env.PARENT_API_BASE_URL ?? "http://localhost:4007";
+const CHILD_CALLBACK_URL =
+  process.env.CHILD_CALLBACK_URL ?? "http://localhost:4005/auth/callback";
+const OAUTH_CLIENT_ID = "creative";
 
 export const createToken = asyncHandler(async (req: Request, res: Response) => {
   const payload = createTokenSchema.parse(req.body);
@@ -172,3 +178,159 @@ export const completePlanSelection = asyncHandler(
     });
   }
 );
+
+const getAccessTokenFromParentResponse = (
+  data: Record<string, unknown>
+): string | null => {
+  if (typeof data.access_token === "string") {
+    return data.access_token;
+  }
+  if (typeof data.accessToken === "string") {
+    return data.accessToken;
+  }
+  return null;
+};
+
+const decodeParentTokenPayload = (token: string): Record<string, unknown> | null => {
+  const parts = token.split(".");
+  if (parts.length < 2) {
+    return null;
+  }
+  try {
+    const decoded = Buffer.from(parts[1], "base64url").toString("utf-8");
+    return JSON.parse(decoded) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+};
+
+export const exchangeOAuthCode = asyncHandler(async (req: Request, res: Response) => {
+  const payload = oauthCallbackSchema.parse(req.body);
+
+  const tokenRes = await fetch(`${PARENT_API_BASE_URL}/api/oauth/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      grant_type: "authorization_code",
+      client_id: OAUTH_CLIENT_ID,
+      code: payload.code,
+      redirect_uri: CHILD_CALLBACK_URL
+    })
+  });
+
+  const responseBody = (await tokenRes.json().catch(() => ({}))) as Record<string, unknown>;
+
+  if (!tokenRes.ok) {
+    res.status(401).json({ ok: false, error: "parent_token_exchange_failed" });
+    return;
+  }
+
+  const accessToken = getAccessTokenFromParentResponse(responseBody);
+  if (!accessToken) {
+    const keys = Object.keys(responseBody ?? {});
+    console.error("[auth] parent /oauth/token missing access_token", {
+      status: tokenRes.status,
+      keys
+    });
+    res.status(401).json({
+      ok: false,
+      error: "missing_access_token",
+      details: "Parent /oauth/token did not return access_token"
+    });
+    return;
+  }
+
+  const responseUser = ((responseBody.user ??
+    (responseBody.data as Record<string, unknown> | undefined)?.user ??
+    null) as
+    | {
+        id?: string;
+        email?: string;
+        plan?: string;
+        roles?: string[];
+        name?: string;
+        mobile?: string;
+        first_name?: string;
+        last_name?: string;
+        country_code?: string;
+      }
+    | null);
+
+  const fallbackPayload = responseUser ? null : decodeParentTokenPayload(accessToken);
+  const entitlements = (responseBody.entitlements ??
+    (responseBody.data as Record<string, unknown> | undefined)?.entitlements ??
+    null) as Record<string, any> | null;
+  const creativeEntitlement = entitlements?.creative ?? null;
+
+  const userEmail =
+    responseUser?.email ??
+    (typeof responseBody.email === "string" ? responseBody.email : undefined) ??
+    (typeof fallbackPayload?.email === "string" ? fallbackPayload.email : undefined) ??
+    (responseUser?.mobile ? `${responseUser.mobile}@parent.local` : undefined);
+  const userId =
+    responseUser?.id ??
+    (typeof responseBody.sub === "string" ? responseBody.sub : undefined) ??
+    (typeof fallbackPayload?.sub === "string" ? fallbackPayload.sub : undefined) ??
+    userEmail;
+
+  if (!userEmail || !userId) {
+    const payloadKeys = fallbackPayload ? Object.keys(fallbackPayload) : [];
+    const responseKeys = Object.keys(responseBody ?? {});
+    const dataKeys =
+      typeof responseBody.data === "object" && responseBody.data
+        ? Object.keys(responseBody.data as Record<string, unknown>)
+        : [];
+    console.error("[auth] parent /oauth/token missing user info", {
+      status: tokenRes.status,
+      responseKeys,
+      dataKeys,
+      payloadKeys
+    });
+    res.status(401).json({
+      ok: false,
+      error: "missing_user",
+      details: "Parent /oauth/token did not include user identity"
+    });
+    return;
+  }
+
+  const plan =
+    responseUser?.plan ??
+    (typeof responseBody.plan === "string" ? responseBody.plan : undefined) ??
+    (typeof creativeEntitlement?.plan_code === "string" ? creativeEntitlement.plan_code : undefined) ??
+    (typeof fallbackPayload?.plan === "string" ? fallbackPayload.plan : undefined) ??
+    "starter";
+  const roles =
+    responseUser?.roles ??
+    (Array.isArray((responseBody as Record<string, unknown>).roles)
+      ? ((responseBody as Record<string, unknown>).roles as string[])
+      : undefined) ??
+    (Array.isArray(fallbackPayload?.roles) ? (fallbackPayload.roles as string[]) : undefined);
+
+  const { token } = await issueUserToken({
+    userId,
+    email: userEmail,
+    plan,
+    roles
+  });
+
+  res.cookie("creative_session", token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: typeof responseBody.expires_in === "number" ? responseBody.expires_in * 1000 : undefined
+  });
+
+  res.json({ ok: true });
+});
+
+export const logout = asyncHandler(async (_req: Request, res: Response) => {
+  res.clearCookie("creative_session", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/"
+  });
+  res.json({ ok: true });
+});

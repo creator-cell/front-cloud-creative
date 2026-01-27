@@ -35,9 +35,8 @@ const DEFAULT_PLAN: RegisterPlanId = "free";
 const ALLOWED_PARENT_PLAN_KEYS = new Set<RegisterPlanId>(["free", "starter", "pro"]);
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4004";
-const PARENT_BASE_URL = process.env.NEXT_PUBLIC_PARENT_BASE_URL ?? "http://localhost:3001";
-const CHILD_CALLBACK_URL =
-  process.env.NEXT_PUBLIC_CHILD_CALLBACK_URL ?? "http://localhost:3000/auth/callback";
+const PARENT_BASE_URL = process.env.NEXT_PUBLIC_PARENT_BASE_URL ?? "http://localhost:4006";
+const FALLBACK_CHILD_CALLBACK_URL = "http://localhost:4005/auth/callback";
 const CHILD_SOURCE_KEY = process.env.NEXT_PUBLIC_CHILD_SOURCE_KEY ?? "creative-child";
 const CLIENT_ID = "creative";
 const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s]).{10,}$/;
@@ -298,10 +297,20 @@ export default function SignInPage() {
     return ALLOWED_PARENT_PLAN_KEYS.has(planKey) ? planKey : DEFAULT_PLAN;
   };
 
+  const resolveChildCallbackUrl = () => {
+    if (process.env.NEXT_PUBLIC_CHILD_CALLBACK_URL) {
+      return process.env.NEXT_PUBLIC_CHILD_CALLBACK_URL;
+    }
+    if (typeof window !== "undefined") {
+      return `${window.location.origin}/auth/callback`;
+    }
+    return FALLBACK_CHILD_CALLBACK_URL;
+  };
+
   const buildParentAuthUrl = (action: "login" | "signup", planKey?: RegisterPlanId) => {
     const url = new URL(`/auth/${action}`, PARENT_BASE_URL);
     url.searchParams.set("client_id", CLIENT_ID);
-    url.searchParams.set("redirect_uri", CHILD_CALLBACK_URL);
+    url.searchParams.set("redirect_uri", resolveChildCallbackUrl());
     url.searchParams.set("source", CHILD_SOURCE_KEY);
     if (action === "signup" && planKey) {
       const normalizedPlanKey = normalizePlanKey(planKey);

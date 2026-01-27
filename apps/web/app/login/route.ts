@@ -1,5 +1,6 @@
 import { randomBytes, createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { buildAuthorizeUrl } from "@/lib/auth/oidc";
 
 export const runtime = "nodejs";
 
@@ -12,26 +13,25 @@ function pkceChallenge(verifier: string) {
 }
 
 export async function GET(request: NextRequest) {
-  const issuer = process.env.OIDC_ISSUER ?? "http://localhost:3001";
+  const authorizeBaseUrl =
+    process.env.PARENT_AUTHORIZE_URL ?? "http://localhost:4006/oauth/authorize";
   const clientId = process.env.OIDC_CLIENT_ID ?? "creative";
-  const redirectUri =
-    process.env.OIDC_REDIRECT_URI ?? "http://localhost:3000/auth/callback";
+  const redirectUri = `${request.nextUrl.origin}/auth/callback`;
   const plan = request.nextUrl.searchParams.get("plan") ?? undefined;
 
   const verifier = base64Url(randomBytes(32));
   const challenge = pkceChallenge(verifier);
   const state = base64Url(randomBytes(16));
 
-  const authorizeUrl = new URL("/oauth/authorize", issuer);
-  authorizeUrl.searchParams.set("client_id", clientId);
-  authorizeUrl.searchParams.set("redirect_uri", redirectUri);
-  authorizeUrl.searchParams.set("response_type", "code");
-  authorizeUrl.searchParams.set("scope", "openid profile email");
-  authorizeUrl.searchParams.set("state", state);
-  authorizeUrl.searchParams.set("code_challenge", challenge);
-  authorizeUrl.searchParams.set("code_challenge_method", "S256");
+  const authorizeUrl = buildAuthorizeUrl({
+    authorizeBaseUrl,
+    clientId,
+    redirectUri,
+    state,
+    codeChallenge: challenge
+  });
 
-  const response = NextResponse.redirect(authorizeUrl.toString());
+  const response = NextResponse.redirect(authorizeUrl);
   response.cookies.set("pkce_verifier", verifier, {
     httpOnly: true,
     sameSite: "lax",

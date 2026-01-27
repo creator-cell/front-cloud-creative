@@ -9,7 +9,22 @@ import { stripeWebhook } from "./controllers/webhookController";
 const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: true, credentials: true }));
+const allowedOrigins = new Set([
+  "http://localhost:4005"
+]);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true
+  })
+);
 app.use(morgan("dev"));
 
 app.post("/webhooks/stripe", express.raw({ type: "application/json" }), stripeWebhook);
