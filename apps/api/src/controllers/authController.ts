@@ -13,6 +13,13 @@ import { hashPassword, verifyPassword } from "../utils/password";
 import type { AuthenticatedRequest } from "../types/express";
 import { allocateOnRegistration, type PlanSnapshot } from "../services/token/allocateOnRegistration";
 import { Types } from "mongoose";
+import {
+  consumePkceVerifier,
+  generatePkcePair,
+  purgeExpiredPkce,
+  savePkceVerifier,
+  startPkceCleanup
+} from "../services/pkceStore";
 
 const PLAN_REGISTRY: Record<string, PlanSnapshot> = {
   free: {
@@ -179,6 +186,14 @@ export const completePlanSelection = asyncHandler(
   }
 );
 
+export const createPkceSession = asyncHandler(async (_req: Request, res: Response) => {
+  startPkceCleanup();
+  purgeExpiredPkce();
+  const { state, verifier, challenge } = generatePkcePair();
+  savePkceVerifier(state, verifier);
+  res.json({ ok: true, state, code_challenge: challenge, code_challenge_method: "S256" });
+});
+
 const getAccessTokenFromParentResponse = (
   data: Record<string, unknown>
 ): string | null => {
@@ -207,6 +222,23 @@ const decodeParentTokenPayload = (token: string): Record<string, unknown> | null
 export const exchangeOAuthCode = asyncHandler(async (req: Request, res: Response) => {
   const payload = oauthCallbackSchema.parse(req.body);
 
+  if (!payload.code) {
+    res.status(400).json({ ok: false, error: "missing_code" });
+    return;
+  }
+  if (!payload.state) {
+    res.status(400).json({ ok: false, error: "missing_state" });
+    return;
+  }
+
+  startPkceCleanup();
+  purgeExpiredPkce();
+  const codeVerifier = consumePkceVerifier(payload.state);
+  if (!codeVerifier) {
+    res.status(400).json({ ok: false, error: "missing_pkce_server" });
+    return;
+  }
+
   const tokenRes = await fetch(`${PARENT_API_BASE_URL}/api/oauth/token`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -214,14 +246,29 @@ export const exchangeOAuthCode = asyncHandler(async (req: Request, res: Response
       grant_type: "authorization_code",
       client_id: OAUTH_CLIENT_ID,
       code: payload.code,
-      redirect_uri: CHILD_CALLBACK_URL
+      redirect_uri: CHILD_CALLBACK_URL,
+      code_verifier: codeVerifier
     })
   });
 
   const responseBody = (await tokenRes.json().catch(() => ({}))) as Record<string, unknown>;
 
   if (!tokenRes.ok) {
-    res.status(401).json({ ok: false, error: "parent_token_exchange_failed" });
+    const parentError =
+      (typeof responseBody.error === "string" && responseBody.error) ||
+      (typeof responseBody.message === "string" && responseBody.message) ||
+      "unknown";
+    console.error("[auth] parent /oauth/token failed", {
+      status: tokenRes.status,
+      parentError,
+      keys: Object.keys(responseBody ?? {})
+    });
+    res.status(401).json({
+      ok: false,
+      error: "parent_token_exchange_failed",
+      parent_status: tokenRes.status,
+      parent_error: parentError
+    });
     return;
   }
 

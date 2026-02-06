@@ -15,6 +15,8 @@ import {
   DialogTitle
 } from "@/components/ui/dialog";
 import { planOptions } from "@/components/plan-selector";
+import { buildAuthorizeUrl } from "@/lib/auth/oidc";
+import { createPkcePair, createState } from "@/lib/auth/pkce";
 
 type Mode = "signin" | "register" | "forgot";
 type RegisterStep = 1 | 2;
@@ -36,6 +38,8 @@ const ALLOWED_PARENT_PLAN_KEYS = new Set<RegisterPlanId>(["free", "starter", "pr
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4004";
 const PARENT_BASE_URL = process.env.NEXT_PUBLIC_PARENT_BASE_URL ?? "http://localhost:4006";
+const PARENT_AUTHORIZE_URL =
+  process.env.NEXT_PUBLIC_PARENT_AUTHORIZE_URL ?? "http://localhost:4007/oauth/authorize";
 const FALLBACK_CHILD_CALLBACK_URL = "http://localhost:4005/auth/callback";
 const CHILD_SOURCE_KEY = process.env.NEXT_PUBLIC_CHILD_SOURCE_KEY ?? "creative-child";
 const CLIENT_ID = "creative";
@@ -279,8 +283,27 @@ export default function SignInPage() {
     registerPlanOptions.find((option) => option.id === selectedPlan) ?? registerPlanOptions[0];
   const passwordIsStrong = strongPasswordRegex.test(registerPassword.trim());
 
-  const redirectToParentLogin = () => {
-    const destination = buildParentAuthUrl("login");
+  const redirectToParentLogin = async () => {
+    const redirectUri = `${window.location.origin}/auth/callback`;
+    const state = createState();
+    const { verifier, challenge } = await createPkcePair();
+    const verifierKey = `pkce_verifier:${state}`;
+    const tsKey = `pkce_ts:${state}`;
+    sessionStorage.setItem(verifierKey, verifier);
+    sessionStorage.setItem(tsKey, String(Date.now()));
+    sessionStorage.setItem("pkce_last_state", state);
+    localStorage.setItem(verifierKey, verifier);
+    localStorage.setItem(tsKey, String(Date.now()));
+    localStorage.setItem("pkce_last_state", state);
+    document.cookie = `pkce_last_state=${state}; path=/; SameSite=Lax`;
+    document.cookie = `pkce_verifier_${state}=${verifier}; path=/; SameSite=Lax`;
+    const destination = buildAuthorizeUrl({
+      authorizeBaseUrl: PARENT_AUTHORIZE_URL,
+      clientId: CLIENT_ID,
+      redirectUri,
+      state,
+      codeChallenge: challenge
+    });
     window.location.href = destination;
   };
 

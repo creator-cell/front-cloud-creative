@@ -3,10 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { buildAuthorizeUrl } from "@/lib/auth/oidc";
+import { createPkcePair, createState } from "@/lib/auth/pkce";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4004";
 const DASHBOARD_PATH = "/dashboard";
+const CLIENT_ID = "creative";
+const PARENT_AUTHORIZE_URL =
+  process.env.NEXT_PUBLIC_PARENT_AUTHORIZE_URL ?? "http://localhost:4007/oauth/authorize";
 
 type TokenResponse = {
   ok?: boolean;
@@ -27,10 +32,88 @@ export default function AuthCallbackPage() {
 
   const code = useMemo(() => searchParams?.get("code") ?? "", [searchParams]);
   const state = useMemo(() => searchParams?.get("state") ?? "", [searchParams]);
+  const [codeVerifier, setCodeVerifier] = useState<string | null>(null);
+
+  const readCookie = (name: string) => {
+    if (typeof document === "undefined") return null;
+    const match = document.cookie
+      .split(";")
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(`${name}=`));
+    if (!match) return null;
+    return match.slice(name.length + 1);
+  };
+
+  useEffect(() => {
+    if (!state || typeof window === "undefined") {
+      setCodeVerifier(null);
+      return;
+    }
+    const key = `pkce_verifier:${state}`;
+    const storedSession = sessionStorage.getItem(key);
+    const storedLocal = localStorage.getItem(key);
+    let stored = storedSession ?? storedLocal;
+    if (!stored) {
+      const lastState =
+        sessionStorage.getItem("pkce_last_state") ?? localStorage.getItem("pkce_last_state");
+      if (lastState) {
+        const fallbackKey = `pkce_verifier:${lastState}`;
+        stored =
+          sessionStorage.getItem(fallbackKey) ?? localStorage.getItem(fallbackKey);
+        if (!stored) {
+          stored = readCookie(`pkce_verifier_${lastState}`);
+        }
+      }
+    }
+    if (!stored) {
+      stored = readCookie(`pkce_verifier_${state}`);
+    }
+    if (!stored) {
+      stored = readCookie("pkce_verifier");
+    }
+    if (!stored) {
+      const candidates = new Set<string>();
+      for (let i = 0; i < sessionStorage.length; i += 1) {
+        const storageKey = sessionStorage.key(i);
+        if (storageKey?.startsWith("pkce_verifier:")) {
+          const value = sessionStorage.getItem(storageKey);
+          if (value) candidates.add(value);
+        }
+      }
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const storageKey = localStorage.key(i);
+        if (storageKey?.startsWith("pkce_verifier:")) {
+          const value = localStorage.getItem(storageKey);
+          if (value) candidates.add(value);
+        }
+      }
+      if (candidates.size === 1) {
+        stored = Array.from(candidates)[0] ?? null;
+      }
+    }
+    if (stored) {
+      setCodeVerifier(stored);
+      sessionStorage.removeItem(key);
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(`pkce_ts:${state}`);
+      localStorage.removeItem(`pkce_ts:${state}`);
+      sessionStorage.removeItem("pkce_last_state");
+      localStorage.removeItem("pkce_last_state");
+      document.cookie = "pkce_last_state=; Max-Age=0; path=/";
+      document.cookie = `pkce_verifier_${state}=; Max-Age=0; path=/`;
+    } else {
+      setCodeVerifier(null);
+    }
+  }, [state]);
 
   useEffect(() => {
     if (!code) {
       setErrorMessage("Missing authorization code.");
+      setStatus("error");
+      return;
+    }
+    if (!codeVerifier) {
+      setErrorMessage("Missing PKCE verifier. Please sign in again.");
       setStatus("error");
       return;
     }
@@ -49,6 +132,7 @@ export default function AuthCallbackPage() {
           body: JSON.stringify({
             code,
             ...(state ? { state } : {}),
+            code_verifier: codeVerifier,
           }),
           credentials: "include",
           cache: "no-store",
@@ -89,7 +173,27 @@ export default function AuthCallbackPage() {
         clearTimeout(redirectTimer);
       }
     };
-  }, [code, state]);
+  }, [code, state, codeVerifier]);
+
+  const restartSignIn = async () => {
+    const redirectUri = `${window.location.origin}/auth/callback`;
+    const newState = createState();
+    const { verifier, challenge } = await createPkcePair();
+    const verifierKey = `pkce_verifier:${newState}`;
+    const tsKey = `pkce_ts:${newState}`;
+    sessionStorage.setItem(verifierKey, verifier);
+    sessionStorage.setItem(tsKey, String(Date.now()));
+    localStorage.setItem(verifierKey, verifier);
+    localStorage.setItem(tsKey, String(Date.now()));
+    const destination = buildAuthorizeUrl({
+      authorizeBaseUrl: PARENT_AUTHORIZE_URL,
+      clientId: CLIENT_ID,
+      redirectUri,
+      state: newState,
+      codeChallenge: challenge
+    });
+    window.location.assign(destination);
+  };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-950 px-6 py-10 text-slate-100">
@@ -110,12 +214,13 @@ export default function AuthCallbackPage() {
         ) : status === "error" ? (
           <>
             <p className="text-sm text-rose-300">{errorMessage}</p>
-            <Link
-              href="/login"
+            <button
+              type="button"
+              onClick={restartSignIn}
               className="inline-flex items-center justify-center rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-400"
             >
-              Back to Login
-            </Link>
+              Restart Sign In
+            </button>
           </>
         ) : (
           <p className="text-sm text-slate-300">Preparing your workspace…</p>

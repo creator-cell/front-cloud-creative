@@ -14,7 +14,7 @@ function pkceChallenge(verifier: string) {
 
 export async function GET(request: NextRequest) {
   const authorizeBaseUrl =
-    process.env.PARENT_AUTHORIZE_URL ?? "http://localhost:4006/oauth/authorize";
+    process.env.PARENT_AUTHORIZE_URL ?? "http://localhost:4007/oauth/authorize";
   const clientId = process.env.OIDC_CLIENT_ID ?? "creative";
   const redirectUri = `${request.nextUrl.origin}/auth/callback`;
   const plan = request.nextUrl.searchParams.get("plan") ?? undefined;
