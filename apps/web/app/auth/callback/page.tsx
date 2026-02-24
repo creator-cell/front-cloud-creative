@@ -93,14 +93,10 @@ export default function AuthCallbackPage() {
     }
     if (stored) {
       setCodeVerifier(stored);
-      sessionStorage.removeItem(key);
-      localStorage.removeItem(key);
-      sessionStorage.removeItem(`pkce_ts:${state}`);
-      localStorage.removeItem(`pkce_ts:${state}`);
-      sessionStorage.removeItem("pkce_last_state");
-      localStorage.removeItem("pkce_last_state");
-      document.cookie = "pkce_last_state=; Max-Age=0; path=/";
-      document.cookie = `pkce_verifier_${state}=; Max-Age=0; path=/`;
+      // NOTE: Do NOT delete verifier from storage here.
+      // React StrictMode runs effects twice; deleting on the first run
+      // causes the second run to find nothing, leaving codeVerifier as null.
+      // Cleanup happens after the token exchange succeeds instead.
     } else {
       setCodeVerifier(null);
     }
@@ -157,6 +153,18 @@ export default function AuthCallbackPage() {
         }
 
         setStatus("success");
+
+        // Clean up PKCE storage after successful exchange
+        const verifierKey = `pkce_verifier:${state}`;
+        sessionStorage.removeItem(verifierKey);
+        localStorage.removeItem(verifierKey);
+        sessionStorage.removeItem(`pkce_ts:${state}`);
+        localStorage.removeItem(`pkce_ts:${state}`);
+        sessionStorage.removeItem("pkce_last_state");
+        localStorage.removeItem("pkce_last_state");
+        document.cookie = "pkce_last_state=; Max-Age=0; path=/";
+        document.cookie = `pkce_verifier_${state}=; Max-Age=0; path=/`;
+
         redirectTimer = setTimeout(() => {
           window.location.replace(DASHBOARD_PATH);
         }, 150);

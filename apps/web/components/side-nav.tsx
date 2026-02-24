@@ -54,7 +54,7 @@ const navLinks: NavLink[] = [
       },
     ],
   },
-  { href: "/generate", label: "Generate", Icon: Sparkles },
+  // { href: "/generate", label: "Generate", Icon: Sparkles },
   { href: "/wallet", label: "Wallet", Icon: WalletIcon },
   { href: "/billing", label: "Billing", Icon: CreditCard },
   { href: "/settings", label: "Settings", Icon: Settings },

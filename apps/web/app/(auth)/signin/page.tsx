@@ -307,8 +307,29 @@ export default function SignInPage() {
     window.location.href = destination;
   };
 
-  const redirectToParentSignup = () => {
-    const destination = buildParentAuthUrl("signup", selectedPlan);
+  const redirectToParentSignup = async () => {
+    const state = createState();
+    const { verifier, challenge } = await createPkcePair();
+    const verifierKey = `pkce_verifier:${state}`;
+    const tsKey = `pkce_ts:${state}`;
+
+    // Store PKCE verifier in multiple locations for reliability
+    sessionStorage.setItem(verifierKey, verifier);
+    sessionStorage.setItem(tsKey, String(Date.now()));
+    sessionStorage.setItem("pkce_last_state", state);
+    localStorage.setItem(verifierKey, verifier);
+    localStorage.setItem(tsKey, String(Date.now()));
+    localStorage.setItem("pkce_last_state", state);
+    document.cookie = `pkce_last_state=${state}; path=/; SameSite=Lax`;
+    document.cookie = `pkce_verifier_${state}=${verifier}; path=/; SameSite=Lax`;
+
+    // Redirect to parent's signup PAGE (not OAuth endpoint) with PKCE parameters
+    // The parent signup page will complete registration and then redirect to OAuth authorize
+    const destination = buildParentAuthUrl("signup", selectedPlan, {
+      state,
+      challenge
+    });
+
     window.location.href = destination;
   };
 
@@ -330,15 +351,29 @@ export default function SignInPage() {
     return FALLBACK_CHILD_CALLBACK_URL;
   };
 
-  const buildParentAuthUrl = (action: "login" | "signup", planKey?: RegisterPlanId) => {
+  const buildParentAuthUrl = (
+    action: "login" | "signup",
+    planKey?: RegisterPlanId,
+    pkceParams?: { state: string; challenge: string }
+  ) => {
     const url = new URL(`/auth/${action}`, PARENT_BASE_URL);
     url.searchParams.set("client_id", CLIENT_ID);
     url.searchParams.set("redirect_uri", resolveChildCallbackUrl());
     url.searchParams.set("source", CHILD_SOURCE_KEY);
+
+    // Add PKCE parameters if provided
+    if (pkceParams) {
+      url.searchParams.set("state", pkceParams.state);
+      url.searchParams.set("code_challenge", pkceParams.challenge);
+      url.searchParams.set("code_challenge_method", "S256");
+    }
+
+    // Add plan for signup
     if (action === "signup" && planKey) {
       const normalizedPlanKey = normalizePlanKey(planKey);
       url.searchParams.set("plan", normalizedPlanKey);
     }
+
     return url.toString();
   };
 

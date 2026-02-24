@@ -4,10 +4,9 @@ import {
   UsageModel,
   type UsageDocument,
   TokenPolicyOverrideModel,
-  WalletModel,
-  TokenTransactionModel,
   TokenUsageModel
 } from "../models";
+import { getWalletBalance } from "./parentWalletClient";
 import type { PlanTier } from "../constants/plans";
 
 export const getMonthKey = (date: Date = new Date()): string =>
@@ -102,41 +101,13 @@ export const getUsageSummary = async (
   const userObjectId = new Types.ObjectId(userId);
   const { start, end } = getMonthDateRange(usage.monthKey);
 
-  const [quota, wallet, monthlyGrantAgg, monthlyRechargeAgg, tokenUsageAgg] = await Promise.all([
+  const [quota, walletData, tokenUsageAgg] = await Promise.all([
     getEffectiveQuota(userId, plan, usage.monthKey),
-    WalletModel.findOne({ userId: userObjectId }).lean().exec(),
-    TokenTransactionModel.aggregate<{ total: number }>([
-      {
-        $match: {
-          userId: userObjectId,
-          type: "grant",
-          createdAt: { $gte: start, $lt: end }
-        }
-      },
-      {
-        $group: {
-          _id: null,
-          total: { $sum: "$amountTokens" }
-        }
-      }
-    ]),
-    TokenTransactionModel.aggregate<{ total: number; count: number }>([
-      {
-        $match: {
-          userId: userObjectId,
-          type: "grant",
-          source: "recharge",
-          createdAt: { $gte: start, $lt: end }
-        }
-      },
-      {
-        $group: {
-          _id: null,
-          total: { $sum: "$amountTokens" },
-          count: { $sum: 1 }
-        }
-      }
-    ]),
+    getWalletBalance(userId).catch(() => ({
+      tokenBalance: 0,
+      holdAmount: 0,
+      currency: "INR"
+    })),
     TokenUsageModel.aggregate<{ tokensIn: number; tokensOut: number }>([
       {
         $match: {
@@ -157,10 +128,8 @@ export const getUsageSummary = async (
   const aggregatedUsage = tokenUsageAgg[0] ?? { tokensIn: 0, tokensOut: 0 };
   const tokensIn = aggregatedUsage.tokensIn ?? usage.tokensIn;
   const tokensOut = aggregatedUsage.tokensOut ?? usage.tokensOut;
-  const tokenBalance = wallet?.tokenBalance ?? 0;
-  const holdTokens = wallet?.holdAmount ?? 0;
-  const totalAllocatedTokens = monthlyGrantAgg[0]?.total ?? quota;
-  const rechargeStats = monthlyRechargeAgg[0] ?? { total: 0, count: 0 };
+  const tokenBalance = walletData.tokenBalance;
+  const holdTokens = walletData.holdAmount;
   const availableTokens = tokenBalance;
 
   return {
@@ -168,14 +137,14 @@ export const getUsageSummary = async (
     tokensIn,
     tokensOut,
     generations: usage.generations,
-    quota: totalAllocatedTokens || quota,
+    quota,
     softWarned: usage.softWarned,
     availableTokens,
     holdTokens,
-    totalAllocatedTokens: totalAllocatedTokens || quota,
-    rechargeCount: rechargeStats.count ?? 0,
-    rechargeTokens: rechargeStats.total ?? 0,
+    totalAllocatedTokens: quota,
+    rechargeCount: 0,
+    rechargeTokens: 0,
     tokenBalance,
-    walletCurrency: wallet?.currency ?? "INR"
+    walletCurrency: walletData.currency ?? "INR"
   };
 };

@@ -1,7 +1,7 @@
 import { Types } from "mongoose";
 import { getUsageSummary } from "./usageService";
 import { BrandVoiceModel, ProjectModel } from "../models";
-import WalletModel from "../models/Wallet";
+import { getWalletBalance } from "./parentWalletClient";
 import type { PlanTier } from "../constants/plans";
 
 export const getDashboardSummary = async (
@@ -45,12 +45,12 @@ async function fetchBrandVoicesCount(userObjectId: Types.ObjectId, userId: strin
   }
 }
 
-async function fetchWalletBalance(userObjectId: Types.ObjectId, userId: string): Promise<number> {
+async function fetchWalletBalance(_userObjectId: Types.ObjectId, userId: string): Promise<number> {
   try {
-    const wallet = await WalletModel.findOne({ userId: userObjectId }).lean().exec();
-    return wallet?.tokenBalance ?? 0;
+    const wallet = await getWalletBalance(userId);
+    return wallet.tokenBalance;
   } catch (error) {
-    console.error("[dashboard] failed to load wallet", { userId, error });
+    console.error("[dashboard] failed to load parent wallet", { userId, error });
     return 0;
   }
 }

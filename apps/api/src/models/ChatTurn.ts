@@ -25,6 +25,7 @@ const chatTurnSchema = new Schema(
       content: { type: String, default: "" },
       finishReason: { type: String }
     },
+    holdId: { type: String },
     status: {
       type: String,
       enum: ["running", "completed", "failed"],

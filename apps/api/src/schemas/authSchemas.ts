@@ -38,5 +38,6 @@ export const planSelectionSchema = z.object({
 
 export const oauthCallbackSchema = z.object({
   code: z.string().min(1, "Authorization code is required"),
-  state: z.string().min(1, "State is required")
+  state: z.string().min(1, "State is required"),
+  code_verifier: z.string().optional()
 });

@@ -231,12 +231,19 @@ export const exchangeOAuthCode = asyncHandler(async (req: Request, res: Response
     return;
   }
 
-  startPkceCleanup();
-  purgeExpiredPkce();
-  const codeVerifier = consumePkceVerifier(payload.state);
+  // Use code_verifier from client (modern flow) or fall back to server-side store (legacy flow)
+  let codeVerifier = payload.code_verifier;
+
   if (!codeVerifier) {
-    res.status(400).json({ ok: false, error: "missing_pkce_server" });
-    return;
+    // Fallback: try to retrieve from server-side PKCE store
+    startPkceCleanup();
+    purgeExpiredPkce();
+    codeVerifier = consumePkceVerifier(payload.state);
+
+    if (!codeVerifier) {
+      res.status(400).json({ ok: false, error: "missing_pkce_verifier" });
+      return;
+    }
   }
 
   const tokenRes = await fetch(`${PARENT_API_BASE_URL}/api/oauth/token`, {
@@ -354,11 +361,20 @@ export const exchangeOAuthCode = asyncHandler(async (req: Request, res: Response
       : undefined) ??
     (Array.isArray(fallbackPayload?.roles) ? (fallbackPayload.roles as string[]) : undefined);
 
-  const { token } = await issueUserToken({
+  const { token, claims } = await issueUserToken({
     userId,
     email: userEmail,
     plan,
     roles
+  });
+
+  // Persist parent access_token so child API can call parent wallet endpoints
+  const expiresIn = typeof responseBody.expires_in === "number"
+    ? responseBody.expires_in
+    : 3600;
+  await UserModel.findByIdAndUpdate(claims.sub, {
+    parentAccessToken: accessToken,
+    parentAccessTokenExpiresAt: new Date(Date.now() + expiresIn * 1000)
   });
 
   res.cookie("creative_session", token, {

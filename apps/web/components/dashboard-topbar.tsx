@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { signOut } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 
 type DashboardTopbarProps = {
@@ -20,6 +21,20 @@ export const DashboardTopbar = ({ plan, userName }: DashboardTopbarProps) => {
   const apiBase =
     process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4004";
 
+  const handleLogout = async () => {
+    // Clear child API session cookie (creative_session)
+    await fetch(`${apiBase}/auth/logout`, {
+      method: "POST",
+      credentials: "include"
+    }).catch(() => {});
+
+    // Clear NextAuth session (if any)
+    await signOut({ redirect: false }).catch(() => {});
+
+    // Redirect to child app landing page
+    window.location.replace("/signin");
+  };
+
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="flex items-center justify-between px-5 py-3 lg:px-8">
@@ -36,13 +51,7 @@ export const DashboardTopbar = ({ plan, userName }: DashboardTopbarProps) => {
           <Button
             variant="secondary"
             className="px-3 py-2 text-sm"
-            onClick={async () => {
-              await fetch(`${apiBase}/auth/logout`, {
-                method: "POST",
-                credentials: "include"
-              });
-              window.location.replace("/");
-            }}
+            onClick={handleLogout}
           >
             Log out
           </Button>

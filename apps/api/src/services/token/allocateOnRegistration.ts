@@ -1,5 +1,4 @@
 import { Types } from "mongoose";
-import { creditWalletBalance } from "./walletService";
 
 export type PlanSnapshot = {
   key: string;
@@ -8,27 +7,18 @@ export type PlanSnapshot = {
   tokens: { included: number };
 };
 
+// Parent app creates wallet and allocates tokens during OAuth flow.
+// This function is a no-op for parent-integrated deployments.
 export async function allocateOnRegistration(
   userId: Types.ObjectId,
   plan: PlanSnapshot,
   reference?: string,
   source: "registration" | "plan-upgrade" = "registration"
 ) {
-  if (!plan?.tokens?.included || plan.tokens.included <= 0) {
-    return { credited: 0, balance: 0, idempotent: false };
-  }
-
-  const refId = reference ?? `plan:${plan.key}`;
-
-  return creditWalletBalance({
-    userId,
-    amountTokens: plan.tokens.included,
-    source,
-    refId,
-    currency: plan.billing.currency,
-    meta: {
-      planKey: plan.key,
-      planName: plan.name
-    }
+  console.info("[allocateOnRegistration] no-op: parent handles wallet allocation", {
+    userId: userId.toHexString(),
+    plan: plan.key,
+    source
   });
+  return { credited: 0, balance: 0, idempotent: true };
 }

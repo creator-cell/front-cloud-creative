@@ -126,16 +126,18 @@ router.post(
     const promptTokens = estimatePromptTokens(payload.system, payload.message);
     const maxOutputTokens = Math.max(1, payload.caps?.maxTokens ?? DEFAULT_MAX_OUTPUT_TOKENS);
 
+    let holdId: string | undefined;
     if (CHAT_USE_HOLDS) {
       try {
-        await startChatHold({
-          userId: userObjectId,
+        const holdResult = await startChatHold({
+          userId: userSub,
           turnId,
           provider: selection.provider,
           model: selection.model,
           promptTokens,
           maxOutputTokens
         });
+        holdId = holdResult.holdId;
       } catch (error) {
         if (isInsufficientHoldError(error)) {
           res.status(402).json({
@@ -163,6 +165,7 @@ router.post(
       promptTokens,
       maxOutputTokens,
       projectId: projectObjectId,
+      holdId,
       attachments: payload.attachments?.map((item) => ({
         id: item.id,
         name: item.name,
@@ -479,8 +482,9 @@ router.get("/stream", async (req, res) => {
     const encodedResponseContent = encodeText(result.text ?? "") ?? "";
 
     await settleChatTurn({
-      userId: chatTurn.userId,
+      userId: chatTurn.userId.toHexString(),
       turnId: chatTurn.turnId,
+      holdId: chatTurn.holdId ?? "",
       provider: selection.provider,
       model: modelId,
       conversationId: chatTurn.conversationId ?? undefined,
@@ -526,9 +530,9 @@ router.get("/stream", async (req, res) => {
     const latencyMs = Date.now() - startTime;
     const reason = error instanceof Error ? error.message : "provider_error";
 
-    if (CHAT_USE_HOLDS) {
+    if (CHAT_USE_HOLDS && chatTurn.holdId) {
       try {
-        await cancelChatHold(chatTurn.userId, chatTurn.turnId);
+        await cancelChatHold(chatTurn.userId.toHexString(), chatTurn.holdId);
       } catch (holdErr) {
         console.error("[chat][stream] cancelChatHold failed", { turnId: chatTurn.turnId, error: holdErr });
       }

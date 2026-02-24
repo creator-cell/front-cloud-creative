@@ -82,7 +82,7 @@ export default async function WalletPage() {
         </CardContent>
       </Card>
 
-      <WalletTransactionsTable initialItems={transactions.items} initialCursor={transactions.nextCursor} />
+      <WalletTransactionsTable initialItems={transactions.items ?? []} initialCursor={transactions.nextCursor ?? null} />
     </div>
   );
 }

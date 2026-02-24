@@ -1,18 +1,14 @@
 import type { Response } from "express";
-import { randomUUID } from "crypto";
 import { Types } from "mongoose";
 import { z } from "zod";
 import { asyncHandler } from "../../utils/asyncHandler";
 import type { AuthenticatedRequest } from "../../types/express";
 import { TokenTransactionModel, TokenUsageModel, UserModel, WalletModel } from "../../models";
 import {
-  adjustWalletSchema,
   ledgerQuerySchema,
   listWalletsQuerySchema,
   usageQuerySchema
 } from "../../schemas/adminFinanceSchemas";
-import { withMongoTxn } from "../../services/token/mongoSession";
-import { recordGuardrailEvent } from "../../services/guardrailService";
 import { convertCents, type SupportedCurrency } from "../../services/pricing/fx";
 
 const objectIdOrNull = (value?: string) => {
@@ -280,94 +276,12 @@ export const listAdminUsage = asyncHandler(async (req: AuthenticatedRequest, res
   });
 });
 
-export const adjustAdminWallet = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const payload = adjustWalletSchema.parse(req.body);
-  if (!Types.ObjectId.isValid(payload.userId)) {
-    res.status(400).json({ error: "Invalid user id" });
-    return;
-  }
-
-  const userId = new Types.ObjectId(payload.userId);
-  const user = await UserModel.findById(userId).select({ email: 1 }).lean().exec();
-  if (!user) {
-    res.status(404).json({ error: "User not found" });
-    return;
-  }
-
-  let finalBalance = 0;
-
-  try {
-    await withMongoTxn(async (session) => {
-      let wallet = await WalletModel.findOne({ userId }).session(session);
-      if (!wallet) {
-        const [created] = await WalletModel.create(
-          [
-            {
-              userId,
-              tokenBalance: 0,
-              holdAmount: 0,
-              creditLimit: 0,
-              currency: "INR"
-            }
-          ],
-          { session }
-        );
-        wallet = created;
-      }
-
-      const newBalance = (wallet.tokenBalance ?? 0) + payload.amountTokens;
-      if (newBalance < 0) {
-        await recordGuardrailEvent(
-          "negative_balance_attempt",
-          userId,
-          {
-            amountTokens: payload.amountTokens,
-            reason: payload.reason,
-            previousBalance: wallet.tokenBalance
-          },
-          session
-        );
-        const error = new Error("Adjustment would result in negative balance");
-        (error as Error & { status?: number }).status = 400;
-        throw error;
-      }
-
-      const refId = `adj:${randomUUID()}`;
-      await TokenTransactionModel.create(
-        [
-          {
-            userId,
-            type: "adjustment",
-            amountTokens: payload.amountTokens,
-            source: "admin",
-            refId,
-            currency: wallet.currency,
-            meta: {
-              reason: payload.reason,
-              actor: req.impersonatorId ?? req.user?.sub ?? "system"
-            }
-          }
-        ],
-        { session }
-      );
-
-      await WalletModel.updateOne(
-        { userId },
-        { $inc: { tokenBalance: payload.amountTokens } },
-        { session }
-      );
-
-      finalBalance = newBalance;
-    });
-  } catch (error) {
-    if ((error as Error & { status?: number }).status === 400) {
-      res.status(400).json({ error: (error as Error).message });
-      return;
-    }
-    throw error;
-  }
-
-  res.status(200).json({ balance: finalBalance });
+// Wallet adjustments must go through the parent admin panel.
+// The creative app wallet is now managed by the parent API.
+export const adjustAdminWallet = asyncHandler(async (_req: AuthenticatedRequest, res: Response) => {
+  res.status(501).json({
+    error: "Wallet adjustments are managed by the parent app. Use the parent admin panel."
+  });
 });
 
 const streamLedgerRecords = async (

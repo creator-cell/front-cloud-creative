@@ -21,6 +21,8 @@ export interface UserDocument extends Document {
   preferredModel?: string;
   seats: number;
   roles: Role[];
+  parentAccessToken?: string;
+  parentAccessTokenExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -46,7 +48,9 @@ const userSchema = new Schema<UserDocument>(
         }
       ],
       default: ["user"]
-    }
+    },
+    parentAccessToken: { type: String },
+    parentAccessTokenExpiresAt: { type: Date }
   },
   { timestamps: true }
 );

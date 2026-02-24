@@ -154,7 +154,7 @@ export default async function DashboardPage() {
   const usagePercent = totalAllocated > 0 ? Math.min(tokensUsed / totalAllocated, 1) : 0;
   const activeProjects = projects.projects.length;
   const brandVoiceCount = brandVoices.brandVoices.length;
-  const walletItems = walletActivity.items.slice(0, 3);
+  const walletItems = (walletActivity.items ?? []).slice(0, 3);
 
   const statCards = [
     {

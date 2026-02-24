@@ -2,7 +2,7 @@ import "../config/env";
 import mongoose from "mongoose";
 import { connectDatabase, disconnectDatabase } from "../config/database";
 import TokenUsageModel from "../models/TokenUsage";
-import WalletModel from "../models/Wallet";
+import { getWalletBalance } from "../services/parentWalletClient";
 import { getActivePrice } from "../services/pricing/getPrice";
 import { calcCostCents } from "../services/pricing/calcCost";
 import { convertCents, type SupportedCurrency } from "../services/pricing/fx";
@@ -71,8 +71,13 @@ const run = async () => {
 
   for await (const usage of cursor) {
     processed += 1;
-    const wallet = await WalletModel.findOne({ userId: usage.userId }).lean().exec();
-    const walletCurrency = (wallet?.currency as SupportedCurrency) || "INR";
+    let walletCurrency: SupportedCurrency = "INR";
+    try {
+      const wallet = await getWalletBalance(usage.userId.toHexString());
+      walletCurrency = (wallet.currency as SupportedCurrency) || "INR";
+    } catch {
+      // fallback to default currency
+    }
     if (!usage.provider || !usage.model) {
       continue;
     }
