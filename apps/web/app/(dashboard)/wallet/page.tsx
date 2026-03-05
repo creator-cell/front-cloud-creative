@@ -4,6 +4,7 @@ import { serverApiFetch } from "@/lib/server-api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { UsageMeter } from "@/components/usage-meter";
 import { WalletTransactionsTable } from "@/components/wallet/wallet-transactions-table";
+import { WalletPaymentsSection } from "@/components/wallet/wallet-payments-section";
 
 interface UsageSummary {
   monthKey: string;
@@ -33,24 +34,45 @@ interface WalletTransactionsResponse {
   nextCursor: string | null;
 }
 
-export default async function WalletPage() {
+type SearchParams = Record<string, string | string[] | undefined>;
+
+export default async function WalletPage({ searchParams }: { searchParams: SearchParams }) {
   const session = await auth();
   if (!session?.apiToken) {
     redirect("/api/auth/signin");
   }
 
+  const paymentStatus =
+    typeof searchParams.payment === "string" ? searchParams.payment : null;
+
   const [usage, transactions] = await Promise.all([
     serverApiFetch<UsageSummary>("/usage/me", session.apiToken),
-    serverApiFetch<WalletTransactionsResponse>("/wallet/transactions?limit=25", session.apiToken)
+    serverApiFetch<WalletTransactionsResponse>("/wallet/transactions?limit=25", session.apiToken),
   ]);
 
   const totalAllocated = usage.totalAllocatedTokens || usage.quota || 1;
 
   return (
     <div className="space-y-6">
+      {/* Payment status banners */}
+      {paymentStatus === "success" && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+          Payment successful! Your tokens have been added to your wallet.
+        </div>
+      )}
+      {paymentStatus === "cancel" && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-700">
+          Payment cancelled. No charges were made.
+        </div>
+      )}
+
+      {/* PayPal Wallet Balance + Payment History */}
+      <WalletPaymentsSection paymentStatus={paymentStatus} />
+
+      {/* Existing usage-based wallet section */}
       <Card>
         <CardHeader>
-          <CardTitle>Wallet Overview</CardTitle>
+          <CardTitle>Usage Overview</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <UsageMeter
@@ -82,7 +104,10 @@ export default async function WalletPage() {
         </CardContent>
       </Card>
 
-      <WalletTransactionsTable initialItems={transactions.items ?? []} initialCursor={transactions.nextCursor ?? null} />
+      <WalletTransactionsTable
+        initialItems={transactions.items ?? []}
+        initialCursor={transactions.nextCursor ?? null}
+      />
     </div>
   );
 }

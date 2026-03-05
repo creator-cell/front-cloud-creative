@@ -384,7 +384,11 @@ export default function SignInPage() {
       registerIntent?.toLowerCase() !== "false" &&
       registerIntent !== "0";
 
-    if (mode !== "signin" || hasAutoOpenedSignIn.current || shouldRegister) {
+    // Don't auto-open the OAuth modal when the user just logged out — let them
+    // choose to sign in again manually rather than silently re-authenticating.
+    const justLoggedOut = searchParams?.get("logout") === "true";
+
+    if (mode !== "signin" || hasAutoOpenedSignIn.current || shouldRegister || justLoggedOut) {
       return;
     }
     hasAutoOpenedSignIn.current = true;

@@ -31,8 +31,8 @@ export const DashboardTopbar = ({ plan, userName }: DashboardTopbarProps) => {
     // Clear NextAuth session (if any)
     await signOut({ redirect: false }).catch(() => {});
 
-    // Redirect to child app landing page
-    window.location.replace("/signin");
+    // Redirect to signin with logout flag so the page doesn't auto-open the OAuth modal
+    window.location.replace("/signin?logout=true");
   };
 
   return (
