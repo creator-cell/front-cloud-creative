@@ -18,6 +18,7 @@ import {
   Wallet as WalletIcon,
   type LucideIcon,
 } from "lucide-react";
+import { useLanguage } from "@/contexts/language-context";
 
 type NavLink = {
   href: string;
@@ -38,35 +39,35 @@ type UsageSummary = {
   totalAllocatedTokens: number;
 };
 
-const navLinks: NavLink[] = [
-  { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
-  { href: "/projects", label: "Projects", Icon: FolderKanban },
+type TFn = (key: Parameters<ReturnType<typeof useLanguage>["t"]>[0]) => string;
+
+const buildNavLinks = (t: TFn): NavLink[] => [
+  { href: "/dashboard", label: t("nav.dashboard"), Icon: LayoutDashboard },
+  { href: "/projects", label: t("nav.projects"), Icon: FolderKanban },
   {
     href: "#front-cloud-ai",
-    label: "Front Cloud AI",
+    label: t("nav.frontCloudAI"),
     Icon: Sparkles,
     children: [
-      { href: "/brand-voice", label: "Brand Voice", Icon: MicVocal },
-      {
-        href: "/chat/single",
-        label: "AI Analysis",
-        Icon: Bot,
-      },
+      { href: "/brand-voice", label: t("nav.brandVoice"), Icon: MicVocal },
+      { href: "/chat/single", label: t("nav.aiAnalysis"), Icon: Bot },
     ],
   },
-  // { href: "/generate", label: "Generate", Icon: Sparkles },
-  { href: "/wallet", label: "Wallet", Icon: WalletIcon },
-  { href: "/billing", label: "Billing", Icon: CreditCard },
-  { href: "/settings", label: "Settings", Icon: Settings },
+  { href: "/wallet", label: t("nav.wallet"), Icon: WalletIcon },
+  { href: "/billing", label: t("nav.billing"), Icon: CreditCard },
+  { href: "/settings", label: t("nav.settings"), Icon: Settings },
 ];
 
 export const SideNav = () => {
   const pathname = usePathname();
   const { data: session } = useSession();
+  const { t } = useLanguage();
   const [usage, setUsage] = useState<UsageSummary | null>(null);
   const [loadingUsage, setLoadingUsage] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const roles = session?.user?.roles?.map((role) => role.toLowerCase()) ?? [];
+
+  const navLinks = useMemo(() => buildNavLinks(t), [t]);
 
   const visibleLinks = navLinks.filter(({ allowedRoles }) => {
     if (!allowedRoles?.length) return true;
@@ -138,7 +139,7 @@ export const SideNav = () => {
           </div>
           <div>
             <p className="text-sm font-semibold text-slate-900">Front Cloud</p>
-            <p className="text-[11px] text-slate-500">Creative AI Platform</p>
+            <p className="text-[11px] text-slate-500">{t("nav.platformSubtitle")}</p>
           </div>
         </div>
         <nav className="flex flex-col gap-0.5 px-2">
@@ -249,7 +250,7 @@ export const SideNav = () => {
         </nav>
       </div>
       <div className="mt-auto border-t border-slate-200 bg-slate-50 px-6 py-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Token Usage</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("nav.tokenUsage")}</p>
         <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/70">
           <div
             className="h-full rounded-full bg-sky-500 transition-all"

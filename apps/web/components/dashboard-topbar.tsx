@@ -2,7 +2,9 @@
 
 import { useMemo } from "react";
 import { signOut } from "next-auth/react";
+import { Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/contexts/language-context";
 
 type DashboardTopbarProps = {
   plan: string;
@@ -16,22 +18,39 @@ const formatPlanLabel = (plan: string) => {
   return `${normalized} plan`;
 };
 
+const CHILD_API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4004";
+
+const CORE_LOGOUT_URL = (() => {
+  const authorizeUrl =
+    process.env.NEXT_PUBLIC_PARENT_AUTHORIZE_URL ??
+    "http://localhost:4007/oauth/authorize";
+  return authorizeUrl.replace(/\/oauth\/authorize$/, "/oauth/logout");
+})();
+
 export const DashboardTopbar = ({ plan, userName }: DashboardTopbarProps) => {
   const planLabel = useMemo(() => formatPlanLabel(plan), [plan]);
-  const apiBase =
-    process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4004";
+  const { t, toggleLanguage } = useLanguage();
 
   const handleLogout = async () => {
-    // Clear child API session cookie (creative_session)
-    await fetch(`${apiBase}/auth/logout`, {
+    // 1. Clear the child app's session cookie
+    await fetch(`${CHILD_API_BASE}/auth/logout`, {
       method: "POST",
-      credentials: "include"
+      credentials: "include",
     }).catch(() => {});
 
-    // Clear NextAuth session (if any)
+    // 2. Clear the Core parent session cookie so the next login
+    //    cannot silently reuse the old session
+    await fetch(CORE_LOGOUT_URL, {
+      method: "POST",
+      credentials: "include",
+    }).catch(() => {});
+
+    // 3. Clear NextAuth session (if any)
     await signOut({ redirect: false }).catch(() => {});
 
-    // Redirect to signin with logout flag so the page doesn't auto-open the OAuth modal
+    // 4. Redirect to sign-in with ?logout=true so the page
+    //    does not auto-open the OAuth dialog
     window.location.replace("/signin?logout=true");
   };
 
@@ -45,15 +64,20 @@ export const DashboardTopbar = ({ plan, userName }: DashboardTopbarProps) => {
           {userName ? <span className="text-sm text-slate-500">{userName}</span> : null}
         </div>
         <div className="flex items-center gap-3">
-          <Button className="rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-400">
-            Create Content
-          </Button>
+          <button
+            onClick={toggleLanguage}
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 hover:border-slate-300"
+            title="Switch language"
+          >
+            <Globe className="h-3.5 w-3.5 text-slate-400" />
+            {t("topbar.langSwitch")}
+          </button>
           <Button
             variant="secondary"
             className="px-3 py-2 text-sm"
             onClick={handleLogout}
           >
-            Log out
+            {t("topbar.logout")}
           </Button>
         </div>
       </div>

@@ -302,7 +302,8 @@ export default function SignInPage() {
       clientId: CLIENT_ID,
       redirectUri,
       state,
-      codeChallenge: challenge
+      codeChallenge: challenge,
+      additionalParams: { prompt: "login" },
     });
     window.location.href = destination;
   };

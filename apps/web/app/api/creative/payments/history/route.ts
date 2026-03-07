@@ -20,11 +20,9 @@ export async function GET(request: NextRequest) {
   );
 
   if (!upstream.ok) {
-    const errBody = await upstream.text();
-    return NextResponse.json(
-      { error: errBody || "Failed to load payment history" },
-      { status: upstream.status }
-    );
+    const errBody = await upstream.json().catch(() => ({}) as Record<string, unknown>);
+    const message = typeof errBody.error === "string" ? errBody.error : "Failed to load payment history";
+    return NextResponse.json({ error: message }, { status: upstream.status });
   }
 
   return NextResponse.json(await upstream.json());

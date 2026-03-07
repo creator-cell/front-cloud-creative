@@ -11,7 +11,7 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react";
-import { Copy, FileText, Loader2, Paperclip, RefreshCw, UploadCloud, X } from "lucide-react";
+import { ChevronDown, Copy, FileText, Loader2, Paperclip, RefreshCw, Search, UploadCloud, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -21,6 +21,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Card } from "@/components/ui/card";
 import type { ProjectSummary } from "@/lib/api/endpoints";
 import {
@@ -788,54 +793,33 @@ useEffect(() => () => {
             <p className="text-xs text-sky-500">They’ll be added to this analysis request.</p>
           </div>
         )}
-        <div className="sticky top-0 z-10 -mx-2 mb-2 rounded-xl bg-white/95 px-2 py-2 shadow-sm backdrop-blur">
-          <div className="flex flex-col gap-2 lg:grid lg:grid-cols-[minmax(0,14rem)_minmax(0,14rem)] lg:items-start lg:gap-3">
-            <div className="flex w-full flex-col gap-1.5">
-              <label htmlFor="model" className="text-xs font-medium text-slate-700">
-                Model
-              </label>
-              <Select value={state.session.lastModelId} onValueChange={handleModelChange}>
-                <SelectTrigger id="model" aria-label="Select AI model" className="h-8 text-sm">
-                  <SelectValue placeholder="Choose a model" />
-                </SelectTrigger>
-                <SelectContent>
-                  {PROVIDER_MODELS.map((model) => (
-                    <SelectItem key={model.id} value={model.id}>
-                      {model.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex w-full flex-col gap-1.5">
-              <label htmlFor="project" className="text-xs font-medium text-slate-700">
-                Project
-              </label>
-              <Select
-                value={selectedProjectId ?? ""}
-                onValueChange={handleProjectChange}
-                disabled={projects.length === 0}
-              >
-                <SelectTrigger id="project" aria-label="Select project" className="h-8 text-sm">
-                  <SelectValue
-                    placeholder={projects.length === 0 ? "No projects available" : "Choose a project"}
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {projects.map((project) => (
-                    <SelectItem key={project._id} value={project._id}>
-                      {project.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-[11px] text-slate-500">
-                {projects.length === 0
-                  ? "Create a project first from the Projects section."
-                  : "Every conversation will be tagged to this project."}
-              </p>
-            </div>
+        <div className="sticky top-0 z-10 -mx-2 mb-2 rounded-lg bg-white/95 px-2 py-1.5 shadow-sm backdrop-blur">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <label className="text-xs font-medium text-slate-500 whitespace-nowrap">
+              Model
+            </label>
+            <ModelSelect value={state.session.lastModelId} onChange={handleModelChange} />
+            <label htmlFor="project" className="text-xs font-medium text-slate-500 whitespace-nowrap">
+              Project
+            </label>
+            <Select
+              value={selectedProjectId ?? ""}
+              onValueChange={handleProjectChange}
+              disabled={projects.length === 0}
+            >
+              <SelectTrigger id="project" aria-label="Select project" className="h-7 w-48 text-xs">
+                <SelectValue
+                  placeholder={projects.length === 0 ? "No projects" : "Choose a project"}
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {projects.map((project) => (
+                  <SelectItem key={project._id} value={project._id}>
+                    {project.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -899,7 +883,7 @@ useEffect(() => () => {
                 })
               : null}
           </div>
-          <div className="border-t border-slate-200 bg-slate-50/90 px-4 py-6 sm:px-6">
+          <div className="border-t border-slate-200 bg-slate-50/90 px-4 py-3 sm:px-6">
             <div className="flex flex-col gap-1">
               <div
                 onDragOver={(e) => {
@@ -987,6 +971,59 @@ useEffect(() => () => {
   );
 };
 
+const ModelSelect = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => {
+  const [search, setSearch] = useState("");
+  const selected = PROVIDER_MODELS.find((m) => m.id === value);
+  const filtered = PROVIDER_MODELS.filter((m) =>
+    m.label.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <DropdownMenu onOpenChange={(open) => { if (!open) setSearch(""); }}>
+      <DropdownMenuTrigger asChild>
+        <button
+          aria-label="Select AI model"
+          className="h-7 w-48 inline-flex items-center justify-between gap-1 rounded-md border border-input bg-background px-2 text-xs shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+        >
+          <span className="truncate">{selected?.label ?? "Choose a model"}</span>
+          <ChevronDown className="h-3 w-3 shrink-0 opacity-50" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-56 p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
+        <div className="flex items-center gap-1.5 border-b border-slate-100 px-2 py-1.5">
+          <Search className="h-3 w-3 shrink-0 text-slate-400" />
+          <input
+            placeholder="Search models..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="flex-1 bg-transparent text-xs focus:outline-none placeholder:text-slate-400"
+            autoFocus
+          />
+        </div>
+        <div className="max-h-60 overflow-y-auto p-1">
+          {filtered.length === 0 ? (
+            <p className="px-2 py-1.5 text-xs text-slate-400">No models found</p>
+          ) : (
+            filtered.map((model) => (
+              <button
+                key={model.id}
+                type="button"
+                onClick={() => { onChange(model.id); setSearch(""); }}
+                className={cn(
+                  "w-full rounded px-2 py-1.5 text-left text-xs hover:bg-slate-100",
+                  model.id === value && "bg-sky-50 font-medium text-sky-700"
+                )}
+              >
+                {model.label}
+              </button>
+            ))
+          )}
+        </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
+
 const EmptyState = ({ onUploadClick }: { onUploadClick: () => void }) => (
   <button
     type="button"
@@ -1032,31 +1069,42 @@ const ChatTurnView = ({ turn, projectLabel, onCopy, onRetry }: ChatTurnViewProps
             <p className="text-sm text-rose-500">{turn.answer.errorMessage}</p>
           )}
         </div>
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+          <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-slate-400">
             {typeof turn.answer.latencyMs === "number" && (
-              <Metric label="Latency" value={`${turn.answer.latencyMs} ms`} />
+              <span>{turn.answer.latencyMs} ms</span>
+            )}
+            {typeof turn.answer.latencyMs === "number" && typeof turn.answer.tokensIn === "number" && (
+              <span aria-hidden="true">·</span>
             )}
             {typeof turn.answer.tokensIn === "number" && typeof turn.answer.tokensOut === "number" && (
-              <Metric label="Tokens" value={`${turn.answer.tokensIn} in / ${turn.answer.tokensOut} out`} />
+              <span>{turn.answer.tokensIn + turn.answer.tokensOut} tokens</span>
             )}
             {typeof turn.answer.costCents === "number" && (
-              <Metric label="Cost" value={formatCurrency(turn.answer.costCents)} />
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{formatCurrency(turn.answer.costCents)}</span>
+              </>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" className="gap-2 text-xs" onClick={onCopy} aria-label="Copy response">
-              <Copy className="h-4 w-4" aria-hidden="true" /> Copy
-            </Button>
-            <Button
-              variant="ghost"
-              className="gap-2 text-xs"
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onCopy}
+              aria-label="Copy response"
+              className="rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
               onClick={onRetry}
               disabled={isStreaming}
-              aria-label="Retry with the same model"
+              aria-label="Retry"
+              className="rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-40"
             >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" /> Retry
-            </Button>
+              <RefreshCw className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
       </Card>
@@ -1116,11 +1164,6 @@ const AttachmentList = ({
   </div>
 );
 
-const Metric = ({ label, value }: { label: string; value: string }) => (
-  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-    <span className="font-semibold text-slate-700">{label}:</span> {value}
-  </span>
-);
 
 const formatCurrency = (cents: number) =>
   (cents / 100).toLocaleString(undefined, { style: "currency", currency: "USD", minimumFractionDigits: 2 });

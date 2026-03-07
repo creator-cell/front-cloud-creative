@@ -28,7 +28,8 @@ export async function GET(request: NextRequest) {
     clientId,
     redirectUri,
     state,
-    codeChallenge: challenge
+    codeChallenge: challenge,
+    additionalParams: { prompt: "login" },
   });
 
   const response = NextResponse.redirect(authorizeUrl);
