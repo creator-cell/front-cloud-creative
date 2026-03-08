@@ -8,6 +8,7 @@ export interface AuthClaims {
   sub: string;
   email: string;
   plan: PlanTier;
+  name?: string;
   preferredProvider?: ProviderId;
   preferredModel?: string;
   roles: Role[];

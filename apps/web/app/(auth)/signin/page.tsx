@@ -378,6 +378,13 @@ export default function SignInPage() {
     return url.toString();
   };
 
+  // After logout, go straight to the Creative landing page instead of showing a blank screen
+  useEffect(() => {
+    if (searchParams?.get("logout") === "true") {
+      window.location.replace("/");
+    }
+  }, [searchParams]);
+
   useEffect(() => {
     const registerIntent = searchParams?.get("register");
     const shouldRegister =

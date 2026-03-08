@@ -218,8 +218,7 @@ export const SingleProviderChat = ({ projects, defaultModelId }: SingleProviderC
   );
 
   const loadHistory = useCallback(
-    async ({ projectId, cursor, mode }: { projectId: string; cursor?: string | null; mode: "reset" | "prepend" }) => {
-      if (!projectId) return;
+    async ({ projectId, cursor, mode }: { projectId: string | null; cursor?: string | null; mode: "reset" | "prepend" }) => {
       if (mode === "prepend" && isLoadingHistoryRef.current) return;
 
       const controller = new AbortController();
@@ -312,9 +311,6 @@ export const SingleProviderChat = ({ projects, defaultModelId }: SingleProviderC
       setSelectedProjectId(fallback);
       return;
     }
-    if (!selectedProjectId && projects.length > 0) {
-      setSelectedProjectId(projects[0]._id);
-    }
   }, [projectMap, projects, selectedProjectId]);
 
   useEffect(() => {
@@ -328,27 +324,9 @@ export const SingleProviderChat = ({ projects, defaultModelId }: SingleProviderC
   }, [selectedProjectId]);
 
   useEffect(() => {
-    if (!selectedProjectId) {
-      const emptySessionId =
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `session-${Date.now()}`;
-      dispatch({
-        type: "set-session",
-        session: {
-          id: emptySessionId,
-          activeProjectId: null,
-          lastModelId: lastModelIdRef.current,
-          turns: [],
-        },
-      });
-      setHistoryCursor(null);
-      setHasMoreHistory(false);
-      return;
-    }
     setHistoryCursor(null);
     setHasMoreHistory(false);
-    void loadHistory({ projectId: selectedProjectId, mode: "reset" });
+    void loadHistory({ projectId: selectedProjectId ?? null, mode: "reset" });
   }, [dispatch, loadHistory, selectedProjectId]);
 
   useEffect(() => {
@@ -382,7 +360,6 @@ useEffect(() => () => {
       (entries) => {
         const [entry] = entries;
         if (!entry?.isIntersecting) return;
-        if (!selectedProjectId) return;
         if (!hasMoreHistory) return;
         if (isLoadingHistoryRef.current) return;
         void loadHistory({ projectId: selectedProjectId, cursor: historyCursor, mode: "prepend" });
@@ -405,7 +382,7 @@ useEffect(() => () => {
   };
 
   const handleProjectChange = (value: string) => {
-    setSelectedProjectId(value);
+    setSelectedProjectId(value || null);
     setStatusMessage(null);
   };
 
@@ -631,11 +608,7 @@ useEffect(() => () => {
       const rawMessage = options?.message ?? state.inputValue;
       const trimmed = rawMessage.trim();
       if (!trimmed) return;
-      const projectId = options?.projectId ?? selectedProjectId;
-      if (!projectId) {
-        setStatusMessage("Select a project to tag this analysis.");
-        return;
-      }
+      const projectId = options?.projectId ?? selectedProjectId ?? null;
 
       setStatusMessage(null);
       dispatch({ type: "set-streaming", value: true });
@@ -726,7 +699,7 @@ useEffect(() => () => {
   };
 
   const showSendDisabled =
-    state.isStreaming || !state.inputValue.trim() || isPreparingAttachments || !selectedProjectId;
+    state.isStreaming || !state.inputValue.trim() || isPreparingAttachments;
 
   const handleDragEnter = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -803,16 +776,14 @@ useEffect(() => () => {
               Project
             </label>
             <Select
-              value={selectedProjectId ?? ""}
-              onValueChange={handleProjectChange}
-              disabled={projects.length === 0}
+              value={selectedProjectId ?? "none"}
+              onValueChange={(v) => handleProjectChange(v === "none" ? "" : v)}
             >
               <SelectTrigger id="project" aria-label="Select project" className="h-7 w-48 text-xs">
-                <SelectValue
-                  placeholder={projects.length === 0 ? "No projects" : "Choose a project"}
-                />
+                <SelectValue placeholder="No project" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="none">No project</SelectItem>
                 {projects.map((project) => (
                   <SelectItem key={project._id} value={project._id}>
                     {project.name}

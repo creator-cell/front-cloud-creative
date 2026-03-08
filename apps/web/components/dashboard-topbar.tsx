@@ -1,22 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
 import { signOut } from "next-auth/react";
 import { Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/language-context";
-
-type DashboardTopbarProps = {
-  plan: string;
-  userName?: string | null;
-};
-
-const formatPlanLabel = (plan: string) => {
-  if (!plan) return "starter plan";
-  const normalized = plan.toLowerCase();
-  if (normalized.includes("starter")) return "starter plan";
-  return `${normalized} plan`;
-};
 
 const CHILD_API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4004";
@@ -28,8 +15,7 @@ const CORE_LOGOUT_URL = (() => {
   return authorizeUrl.replace(/\/oauth\/authorize$/, "/oauth/logout");
 })();
 
-export const DashboardTopbar = ({ plan, userName }: DashboardTopbarProps) => {
-  const planLabel = useMemo(() => formatPlanLabel(plan), [plan]);
+export const DashboardTopbar = () => {
   const { t, toggleLanguage } = useLanguage();
 
   const handleLogout = async () => {
@@ -57,12 +43,7 @@ export const DashboardTopbar = ({ plan, userName }: DashboardTopbarProps) => {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="flex items-center justify-between px-5 py-3 lg:px-8">
-        <div className="flex items-center gap-3">
-          <span className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold capitalize text-sky-600">
-            {planLabel}
-          </span>
-          {userName ? <span className="text-sm text-slate-500">{userName}</span> : null}
-        </div>
+        <div />
         <div className="flex items-center gap-3">
           <button
             onClick={toggleLanguage}

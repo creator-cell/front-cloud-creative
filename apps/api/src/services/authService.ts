@@ -10,6 +10,7 @@ interface IssueTokenInput {
   userId: string;
   email: string;
   plan: PlanTier;
+  name?: string;
   preferredProvider?: ProviderId;
   preferredModel?: string;
   passwordHash?: string;
@@ -34,6 +35,7 @@ export const issueUserToken = async ({
   userId,
   email,
   plan,
+  name: inputName,
   preferredProvider,
   preferredModel,
   passwordHash
@@ -57,7 +59,8 @@ export const issueUserToken = async ({
         plan: resolvedPlan,
         preferredProvider,
         preferredModel,
-        ...(passwordHash ? { passwordHash } : {})
+        ...(passwordHash ? { passwordHash } : {}),
+        ...(inputName ? { name: inputName } : {})
       },
       { new: true }
     );
@@ -84,15 +87,17 @@ export const issueUserToken = async ({
     }
   }
 
+  const resolvedName = (user as { name?: string }).name ?? inputName;
   const claims: AuthClaims = {
     sub: user!._id.toHexString(),
     email: user!.email,
     plan: resolvedPlan,
     preferredProvider: user!.preferredProvider,
     preferredModel: user!.preferredModel,
-    roles: user!.roles ?? ["user"]
+    roles: user!.roles ?? ["user"],
+    ...(resolvedName ? { name: resolvedName } : {}),
   };
 
-  const token = jwt.sign(claims, env.jwtSecret, { expiresIn: "1h" });
+  const token = jwt.sign(claims, env.jwtSecret, { expiresIn: "7d" });
   return { token, claims, created };
 };

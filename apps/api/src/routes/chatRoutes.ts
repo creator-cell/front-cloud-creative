@@ -245,8 +245,16 @@ router.get(
         const decodedMessage = decodeText(record.userMessage) ?? "";
         const decodedResponse = decodeText(record.response?.content) ?? "";
 
+        const conversationId =
+          record.conversationId instanceof Types.ObjectId
+            ? record.conversationId.toHexString()
+            : typeof record.conversationId === "string"
+              ? record.conversationId
+              : null;
+
         return {
           turnId: record.turnId,
+          conversationId,
           userMessage: decodedMessage,
           provider: record.provider,
           model: modelFull,

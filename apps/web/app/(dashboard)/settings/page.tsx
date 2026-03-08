@@ -122,46 +122,6 @@ export default async function SettingsPage() {
           <Card className="rounded-2xl border-slate-200 p-6 shadow-sm">
             <CardHeader className="mb-4 space-y-1">
               <SectionLabel
-                icon={<span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-500">🎨</span>}
-                label="Appearance"
-              />
-              <p className="text-xs font-medium text-slate-500">Choose how Front Cloud Creative looks for you.</p>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm text-slate-600">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Theme</p>
-              <div className="flex flex-wrap gap-3">
-                {["Light", "Dark", "System"].map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    className={clsx(
-                      "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition",
-                      option === "System"
-                        ? "border-sky-200 bg-sky-50 text-sky-600"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-sky-200 hover:text-sky-600"
-                    )}
-                    aria-pressed={option === "System"}
-                  >
-                    <span
-                      className={clsx(
-                        "h-2.5 w-2.5 rounded-full",
-                        option === "Light"
-                          ? "bg-slate-200"
-                          : option === "Dark"
-                            ? "bg-slate-700"
-                            : "bg-sky-500"
-                      )}
-                    />
-                    {option}
-                  </button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="rounded-2xl border-slate-200 p-6 shadow-sm">
-            <CardHeader className="mb-4 space-y-1">
-              <SectionLabel
                 icon={<span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-50 text-teal-500">🔔</span>}
                 label="Notifications"
               />

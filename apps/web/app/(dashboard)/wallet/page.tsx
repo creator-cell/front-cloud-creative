@@ -13,6 +13,7 @@ interface UsageSummary {
   quota: number;
   softWarned: boolean;
   availableTokens: number;
+  tokenBalance?: number;
   totalAllocatedTokens: number;
 }
 
@@ -50,7 +51,9 @@ export default async function WalletPage({ searchParams }: { searchParams: Searc
     serverApiFetch<WalletTransactionsResponse>("/wallet/transactions?limit=25", session.apiToken),
   ]);
 
-  const totalAllocated = usage.totalAllocatedTokens || usage.quota || 1;
+  const tokensUsed = (usage.tokensIn ?? 0) + (usage.tokensOut ?? 0);
+  const availableTokens = usage.tokenBalance ?? usage.availableTokens ?? 0;
+  const totalAllocated = availableTokens + tokensUsed || usage.totalAllocatedTokens || usage.quota || 1;
 
   return (
     <div className="space-y-6">
@@ -85,13 +88,13 @@ export default async function WalletPage({ searchParams }: { searchParams: Searc
             <div>
               <p className="text-xs uppercase tracking-wide text-slate-500">Available Tokens</p>
               <p className="mt-1 text-2xl font-semibold text-slate-900">
-                {usage.availableTokens.toLocaleString()}
+                {availableTokens.toLocaleString()}
               </p>
             </div>
             <div>
               <p className="text-xs uppercase tracking-wide text-slate-500">Tokens Used</p>
               <p className="mt-1 text-2xl font-semibold text-slate-900">
-                {(usage.tokensIn + usage.tokensOut).toLocaleString()}
+                {tokensUsed.toLocaleString()}
               </p>
             </div>
             <div>

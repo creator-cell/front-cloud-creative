@@ -361,11 +361,18 @@ export const exchangeOAuthCode = asyncHandler(async (req: Request, res: Response
       : undefined) ??
     (Array.isArray(fallbackPayload?.roles) ? (fallbackPayload.roles as string[]) : undefined);
 
+  const userName =
+    responseUser?.name ??
+    (responseUser?.first_name
+      ? [responseUser.first_name, responseUser.last_name].filter(Boolean).join(" ")
+      : undefined);
+
   const { token, claims } = await issueUserToken({
     userId,
     email: userEmail,
     plan,
-    roles
+    roles,
+    ...(userName ? { name: userName } : {})
   });
 
   // Persist parent access_token so child API can call parent wallet endpoints
@@ -382,7 +389,7 @@ export const exchangeOAuthCode = asyncHandler(async (req: Request, res: Response
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: typeof responseBody.expires_in === "number" ? responseBody.expires_in * 1000 : undefined
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days, matches JWT expiry
   });
 
   res.json({ ok: true });
